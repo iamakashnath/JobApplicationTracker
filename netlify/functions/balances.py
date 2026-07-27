@@ -61,4 +61,3 @@ def handler(event, context):
             "headers": headers,
             "body": json.dumps({"error": f"Arkham API error: {str(e)}"}),
         }
-

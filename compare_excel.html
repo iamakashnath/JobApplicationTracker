@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Excel Tool Suite</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      padding: 24px;
+      min-height: 100vh;
+    }
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    h1 { font-size: 28px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+    h1 small { font-size: 14px; font-weight: normal; color: #666; }
+    .subtitle { color: #555; margin-bottom: 24px; }
+
+    .main-tabs { display: flex; gap: 4px; margin-bottom: 28px; }
+    .main-tab {
+      padding: 10px 24px; border: none; border-radius: 8px 8px 0 0;
+      font-size: 15px; font-weight: 600; cursor: pointer; background: #e5e7eb; transition: background 0.2s;
+    }
+    .main-tab.active { background: white; color: #4a6cf7; box-shadow: 0 -1px 3px rgba(0,0,0,0.06); }
+    .main-tab:hover { background: #d1d5db; }
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .upload-row { display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 28px; }
+    .upload-box {
+      flex: 1; min-width: 260px; background: white; border: 2px dashed #ccc;
+      border-radius: 12px; padding: 20px; text-align: center; cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .upload-box:hover { border-color: #4a6cf7; background: #f8f9ff; }
+    .upload-box.has-file { border-color: #22c55e; background: #f0fdf4; }
+    .upload-box h3 { font-size: 16px; margin-bottom: 6px; }
+    .upload-box .file-info { font-size: 13px; color: #666; margin-top: 6px; }
+    .upload-box input { display: none; }
+    .upload-icon { font-size: 32px; margin-bottom: 8px; }
+
+    .controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    .controls button { padding: 10px 28px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+    .controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: #4a6cf7; color: white; }
+    .btn-primary:hover:not(:disabled) { background: #3b5de7; }
+    .btn-secondary { background: #e5e7eb; color: #333; }
+    .btn-secondary:hover { background: #d1d5db; }
+    .btn-success { background: #16a34a; color: white; }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+    .btn-danger { background: #dc2626; color: white; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
+    .controls .status { font-size: 14px; color: #666; }
+
+    .btn-view {
+      padding: 6px 16px; border: 1px solid #4a6cf7; border-radius: 6px; font-size: 13px;
+      font-weight: 500; cursor: pointer; background: white; color: #4a6cf7; transition: background 0.2s;
+    }
+    .btn-view:hover:not(:disabled) { background: #eef1ff; }
+    .btn-view:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.4); z-index: 1000; justify-content: center; align-items: center; padding: 20px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-content {
+      background: white; border-radius: 12px; width: 100%; max-width: 1300px;
+      max-height: 90vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid #e5e7eb; }
+    .modal-header h2 { font-size: 18px; }
+    .modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #666; padding: 4px 8px; border-radius: 4px; }
+    .modal-close:hover { background: #f0f0f0; }
+    .modal-body { overflow-y: auto; padding: 16px 20px; flex: 1; }
+    .modal-body .table-wrap { box-shadow: none; }
+
+    .summary { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    .summary-card { background: white; border-radius: 10px; padding: 14px 20px; flex: 1; min-width: 140px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .summary-card .num { font-size: 26px; font-weight: 700; }
+    .summary-card .label { font-size: 13px; color: #666; margin-top: 2px; }
+    .card-inserted .num { color: #16a34a; }
+    .card-removed .num { color: #dc2626; }
+    .card-changed .num { color: #d97706; }
+
+    .sheet-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+    .sheet-tab {
+      padding: 8px 16px; border-radius: 6px 6px 0 0; font-size: 13px; font-weight: 500;
+      cursor: pointer; background: #e5e7eb; border: none; transition: background 0.2s;
+    }
+    .sheet-tab.active { background: white; color: #4a6cf7; box-shadow: 0 -1px 3px rgba(0,0,0,0.06); }
+    .sheet-tab:hover { background: #d1d5db; }
+    .sheet-tab .badge { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 10px; font-size: 11px; font-weight: 600; color: white; }
+    .badge-green { background: #16a34a; }
+    .badge-red { background: #dc2626; }
+    .badge-amber { background: #d97706; }
+
+    .table-wrap { background: white; border-radius: 10px; overflow-x: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th { background: #1e293b; color: white; font-weight: 600; padding: 10px 12px; text-align: left; position: sticky; top: 0; z-index: 2; white-space: nowrap; }
+    tbody td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
+    tbody tr:hover { background: #f8f9ff; }
+    tr.row-inserted { background: #f0fdf4; }
+    tr.row-inserted td:first-child { border-left: 3px solid #16a34a; }
+    tr.row-removed { background: #fef2f2; }
+    tr.row-removed td:first-child { border-left: 3px solid #dc2626; }
+    tr.row-changed { background: #fffbeb; }
+    tr.row-changed td:first-child { border-left: 3px solid #d97706; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+    .tag-inserted { background: #bbf7d0; color: #166534; }
+    .tag-removed { background: #fecaca; color: #991b1b; }
+    .tag-changed { background: #fde68a; color: #92400e; }
+    .arrow-up { color: #16a34a; font-weight: 700; }
+    .arrow-down { color: #dc2626; font-weight: 700; }
+
+    .filter-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .filter-controls label { font-size: 13px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+    .filter-controls input { cursor: pointer; }
+
+    .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+    .empty-state .big { font-size: 48px; margin-bottom: 12px; }
+
+    .card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    .card h2 { font-size: 18px; margin-bottom: 16px; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; color: #374151; }
+    .form-group textarea {
+      width: 100%; min-height: 300px; padding: 12px; border: 1px solid #d1d5db;
+      border-radius: 8px; font-family: 'SF Mono', 'Monaco', 'Menlo', monospace; font-size: 13px;
+      resize: vertical; line-height: 1.5;
+    }
+    .form-group textarea:focus { outline: none; border-color: #4a6cf7; box-shadow: 0 0 0 3px rgba(74,108,247,0.1); }
+    .form-row { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-end; }
+    .form-row .form-group { flex: 1; min-width: 200px; }
+    .form-group input[type="number"] { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+    .form-group input[type="number"]:focus { outline: none; border-color: #4a6cf7; box-shadow: 0 0 0 3px rgba(74,108,247,0.1); }
+    .checkbox-group { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+    .checkbox-group label { font-size: 14px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+
+    .file-upload-zone {
+      border: 2px dashed #d1d5db; border-radius: 8px; padding: 20px; text-align: center;
+      cursor: pointer; transition: border-color 0.2s;
+    }
+    .file-upload-zone:hover { border-color: #4a6cf7; }
+    .file-upload-zone input { display: none; }
+
+    @media (max-width: 768px) { body { padding: 12px; } .upload-row { flex-direction: column; } }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>📊 Excel Tool Suite <small>Compare, generate &amp; view</small></h1>
+
+  <!-- Main Tabs -->
+  <div class="main-tabs">
+    <button class="main-tab active" onclick="switchTab('compare')">🔍 Compare Files</button>
+    <button class="main-tab" onclick="switchTab('generate')">📄 Generate from JSON</button>
+  </div>
+
+  <!-- ============== TAB 1: COMPARE ============== -->
+  <div class="section active" id="tab-compare">
+    <p class="subtitle">Upload two Excel files — detect inserted/removed symbols and balance changes.</p>
+
+    <div class="upload-row">
+      <div class="upload-box" id="oldBox" onclick="document.getElementById('oldInput').click()">
+        <div class="upload-icon">📁</div>
+        <h3>Old File (Yesterday)</h3>
+        <p class="file-info" id="oldInfo">Click to upload .xlsx</p>
+        <input type="file" id="oldInput" accept=".xlsx,.xls" onchange="handleUpload('old', this)" />
+        <button class="btn-view" id="oldViewBtn" disabled onclick="viewFile('old')" style="margin-top:10px">👁 View File</button>
+      </div>
+      <div class="upload-box" id="newBox" onclick="document.getElementById('newInput').click()">
+        <div class="upload-icon">📁</div>
+        <h3>New File (Today)</h3>
+        <p class="file-info" id="newInfo">Click to upload .xlsx</p>
+        <input type="file" id="newInput" accept=".xlsx,.xls" onchange="handleUpload('new', this)" />
+        <button class="btn-view" id="newViewBtn" disabled onclick="viewFile('new')" style="margin-top:10px">👁 View File</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-primary" id="btnCompare" disabled onclick="runComparison()">🔍 Compare</button>
+      <button class="btn-secondary" onclick="resetCompare()">↺ Reset</button>
+      <span class="status" id="status"></span>
+    </div>
+
+    <div class="summary" id="summaryArea" style="display:none">
+      <div class="summary-card card-inserted"><div class="num" id="sumInserted">0</div><div class="label">Inserted</div></div>
+      <div class="summary-card card-removed"><div class="num" id="sumRemoved">0</div><div class="label">Removed</div></div>
+      <div class="summary-card card-changed"><div class="num" id="sumChanged">0</div><div class="label">Balance Changed</div></div>
+    </div>
+
+    <div id="tabsArea" style="display:none">
+      <div class="filter-controls">
+        <label><input type="checkbox" id="filterAll" checked onchange="toggleAllChecks()" /> Select All</label>
+        <label><input type="checkbox" class="filter-check" checked data-type="inserted" onchange="applyFilters()" /> Inserted</label>
+        <label><input type="checkbox" class="filter-check" checked data-type="removed" onchange="applyFilters()" /> Removed</label>
+        <label><input type="checkbox" class="filter-check" checked data-type="changed" onchange="applyFilters()" /> Balance Changed</label>
+        <label><input type="checkbox" class="filter-check" checked data-type="unchanged" onchange="applyFilters()" /> Unchanged</label>
+      </div>
+      <div class="sheet-tabs" id="sheetTabs"></div>
+    </div>
+
+    <div class="table-wrap" id="tableArea" style="display:none"><div id="tableBody"></div></div>
+    <div class="empty-state" id="emptyState">
+      <div class="big">📄</div>
+      <p>Upload two Excel files and click <strong>Compare</strong> to see the diff.</p>
+    </div>
+  </div>
+
+   <div style="margin-top:16px; padding-top:16px; border-top:1px solid #e5e7eb;">
+        <label style="display:block; font-size:14px; font-weight:500; margin-bottom:6px; color:#374151;">
+          🔗 Fetch balances from Arkham API
+        </label>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+          <input type="text" id="entityInput" value="bitget" placeholder="Entity name (e.g. bitget, ethereum)"
+                 style="flex:1; min-width:180px; padding:10px 12px; border:1px solid #d1d5db; border-radius:8px; font-size:14px;" />
+          <button class="btn-primary" id="btnFetchArkham" onclick="fetchArkhamBalances()">⬇ Fetch from Arkham</button>
+          <span id="fetchStatus" style="font-size:13px; color:#666;"></span>
+        </div>
+      </div>
+
+  <!-- ============== TAB 2: GENERATE FROM JSON ============== -->
+  <div class="section" id="tab-generate">
+    <p class="subtitle">Paste your JSON and generate a formatted Excel file — just like <code>json_to_excel.py</code>.</p>
+
+    <div class="card">
+      <h2>📋 JSON Input</h2>
+      <div class="form-group">
+        <label for="jsonInput">Paste JSON (<code>{ "sheet_name": [ { ... }, ... ] }</code>)</label>
+        <textarea id="jsonInput" placeholder='{\n  "chain_name": [\n    {\n      "name": "Token Name",\n      "symbol": "TOKEN",\n      "balance": 1234.56,\n      "usd": 2427562.62,\n      "price": 1905.45\n    }\n  ]\n}'></textarea>
+      </div>
+      <div class="file-upload-zone" onclick="document.getElementById('jsonFileInput').click()">
+        <p style="font-size:14px;color:#666">Or upload a <strong>.json</strong> file instead</p>
+        <input type="file" id="jsonFileInput" accept=".json" onchange="loadJsonFile(event)" />
+      </div>
+
+     
+
+      <h2 style="margin-top:24px">⚙️ Options</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="minUsd">Minimum USD Filter</label>
+          <input type="number" id="minUsd" value="400000" min="0" step="1000" />
+        </div>
+        <div class="form-group">
+          <label>Options</label>
+          <div class="checkbox-group">
+            <label><input type="checkbox" id="colRename" checked /> Rename columns</label>
+            <label><input type="checkbox" id="freezeHeader" checked /> Freeze header</label>
+            <label><input type="checkbox" id="redHeader" checked /> Red bold header</label>
+            <label><input type="checkbox" id="millionsFormat" checked /> Format as ***.**M</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn-success" onclick="generateExcel()">📥 Download Excel</button>
+        <button class="btn-secondary" onclick="previewJson()">👁 Preview Data</button>
+        <button class="btn-secondary" onclick="loadSampleData()">📄 Load Sample</button>
+        <span id="genStatus" style="font-size:14px;color:#666"></span>
+      </div>
+    </div>
+
+    <!-- Preview area -->
+    <div class="card" id="previewCard" style="display:none">
+      <h2>👁 Preview <span id="previewInfo" style="font-size:13px;font-weight:400;color:#666"></span></h2>
+      <div class="preview-box" id="previewBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="fileModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2 id="modalTitle">📄 File View</h2>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+// ====== Shared ======
+const COLUMN_RENAME = {
+  name: 'Token Name', symbol: 'Symbol', id: 'CoinGecko ID', balance: 'Balance',
+  usd: 'USD Value', price: 'Price (USD)', quoteTime: 'Quote Time',
+  priceChange24hPercent: '24h Change %', priceChange24h: '24h Change (USD)',
+};
+
+function fmtNum(n) {
+  if (n === null || n === undefined || n === '') return '—';
+  const v = typeof n === 'string' ? parseFloat(n) : n;
+  if (isNaN(v)) return n;
+  if (Math.abs(v) >= 1_000_000) return (v / 1_000_000).toFixed(2) + 'M';
+  return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.main-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelector(`.main-tab[onclick*="'${name}'"]`).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ====== TAB 1: Compare ======
+let oldWorkbook = null, newWorkbook = null;
+let oldFileName = '', newFileName = '';
+let allResults = {}, sheetOrder = [], currentSheet = null;
+
+function handleUpload(type, input) {
+  const file = input.files[0];
+  if (!file) return;
+  const box = document.getElementById(type + 'Box');
+  const info = document.getElementById(type + 'Info');
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array', raw: true, cellDates: true });
+      if (type === 'old') { oldWorkbook = wb; oldFileName = file.name; }
+      else { newWorkbook = wb; newFileName = file.name; }
+      box.classList.add('has-file');
+      info.textContent = `✅ ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      document.getElementById(type + 'ViewBtn').disabled = false;
+      document.getElementById('btnCompare').disabled = !(oldWorkbook && newWorkbook);
+      document.getElementById('status').textContent = 'Ready to compare!';
+    } catch(err) { info.textContent = '❌ Error reading file'; console.error(err); }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function sheetToRows(wb, sheetName) {
+  if (!wb || !wb.Sheets[sheetName]) return [];
+  return XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '' });
+}
+
+function findCols(row) {
+  let symbolCol = null, balanceCol = null;
+  for (const key of Object.keys(row)) {
+    const k = key.toLowerCase().trim();
+    if (k === 'symbol') symbolCol = key;
+    if (k.includes('balance')) balanceCol = key;
+  }
+  return { symbolCol, balanceCol };
+}
+
+function compareSheet(oldRows, newRows) {
+  const inserted = [], removed = [], changed = [], unchanged = [];
+  if (oldRows.length === 0 && newRows.length === 0) return { inserted, removed, changed, unchanged };
+  const sample = [...oldRows, ...newRows][0];
+  const { symbolCol, balanceCol } = findCols(sample || {});
+  if (!symbolCol) {
+    if (oldRows.length === 0) newRows.forEach(r => inserted.push(r));
+    else if (newRows.length === 0) oldRows.forEach(r => removed.push(r));
+    else unchanged.push({ _note: `${oldRows.length} rows in old, ${newRows.length} rows in new` });
+    return { inserted, removed, changed, unchanged };
+  }
+  const oldMap = new Map(); oldRows.forEach(r => { const s = String(r[symbolCol] || '').trim(); if (s) oldMap.set(s, r); });
+  const newMap = new Map(); newRows.forEach(r => { const s = String(r[symbolCol] || '').trim(); if (s) newMap.set(s, r); });
+  const oldSymbols = new Set(oldMap.keys()), newSymbols = new Set(newMap.keys());
+  for (const sym of newSymbols) if (!oldSymbols.has(sym)) inserted.push(newMap.get(sym));
+  for (const sym of oldSymbols) if (!newSymbols.has(sym)) removed.push(oldMap.get(sym));
+  for (const sym of oldSymbols) {
+    if (!newSymbols.has(sym)) continue;
+    const oldRow = oldMap.get(sym), newRow = newMap.get(sym);
+    let balChanged = false;
+    if (balanceCol) {
+      const oldBal = parseFloat(oldRow[balanceCol]), newBal = parseFloat(newRow[balanceCol]);
+      if (!isNaN(oldBal) && !isNaN(newBal) && oldBal !== newBal) { balChanged = true; changed.push({ symbol: sym, oldRow, newRow, oldBal, newBal, diff: newBal - oldBal }); }
+    }
+    if (!balChanged) unchanged.push(newRow);
+  }
+  return { inserted, removed, changed, unchanged };
+}
+
+function runComparison() {
+  if (!oldWorkbook || !newWorkbook) return;
+  document.getElementById('status').textContent = '⏳ Comparing...';
+  const allSheets = [...new Set([...oldWorkbook.SheetNames, ...newWorkbook.SheetNames])];
+  allResults = {}; sheetOrder = [];
+  let ti = 0, tr = 0, tc = 0;
+  allSheets.forEach(name => {
+    const res = compareSheet(sheetToRows(oldWorkbook, name), sheetToRows(newWorkbook, name));
+    allResults[name] = res; sheetOrder.push(name);
+    ti += res.inserted.length; tr += res.removed.length; tc += res.changed.length;
+  });
+  document.getElementById('sumInserted').textContent = ti;
+  document.getElementById('sumRemoved').textContent = tr;
+  document.getElementById('sumChanged').textContent = tc;
+  document.getElementById('summaryArea').style.display = 'flex';
+  buildTabs();
+  currentSheet = sheetOrder[0];
+  renderSheet(currentSheet);
+  document.getElementById('tabsArea').style.display = 'block';
+  document.getElementById('tableArea').style.display = 'block';
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('status').textContent = `✅ Compared ${oldFileName} vs ${newFileName}`;
+}
+
+function buildTabs() {
+  const c = document.getElementById('sheetTabs'); c.innerHTML = '';
+  sheetOrder.forEach(name => {
+    const r = allResults[name];
+    const tab = document.createElement('button');
+    tab.className = 'sheet-tab' + (name === currentSheet ? ' active' : '');
+    tab.textContent = name;
+    if (r.inserted.length) { const b = document.createElement('span'); b.className = 'badge badge-green'; b.textContent = '+' + r.inserted.length; tab.appendChild(b); }
+    if (r.removed.length) { const b = document.createElement('span'); b.className = 'badge badge-red'; b.textContent = '-' + r.removed.length; tab.appendChild(b); }
+    if (r.changed.length) { const b = document.createElement('span'); b.className = 'badge badge-amber'; b.textContent = '~' + r.changed.length; tab.appendChild(b); }
+    tab.onclick = () => { currentSheet = name; document.querySelectorAll('.sheet-tab').forEach(t => t.classList.remove('active')); tab.classList.add('active'); renderSheet(name); };
+    c.appendChild(tab);
+  });
+}
+
+function renderSheet(sheetName) {
+  const result = allResults[sheetName];
+  if (!result) return;
+  const { inserted, removed, changed, unchanged } = result;
+  const allRows = [...inserted, ...removed, ...changed.map(c => c.newRow), ...unchanged];
+  if (allRows.length === 0) { document.getElementById('tableBody').innerHTML = '<div style="padding:40px;text-align:center;color:#999">Empty sheet</div>'; return; }
+  const columns = Object.keys(allRows[0]);
+  let tbody = '', rowIdx = 1;
+  function renderRow(row, type, extra) {
+    const cls = type === 'inserted' ? 'row-inserted' : type === 'removed' ? 'row-removed' : type === 'changed' ? 'row-changed' : '';
+    const tagText = type === 'inserted' ? 'INSERTED' : type === 'removed' ? 'REMOVED' : type === 'changed' ? 'BALANCE CHANGED' : '';
+    const tagCls = type === 'inserted' ? 'tag-inserted' : type === 'removed' ? 'tag-removed' : type === 'changed' ? 'tag-changed' : '';
+    let html = `<tr class="${cls}" data-type="${type}" data-row="${rowIdx}"><td>`;
+    if (tagText) html += `<span class="tag ${tagCls}">${tagText}</span>`;
+    html += `</td>`;
+    columns.forEach(col => {
+      let val = row[col], display = val;
+      if (typeof val === 'number') display = fmtNum(val);
+      if (type === 'changed' && extra && col.toLowerCase().includes('balance')) {
+        const d = extra.diff; const arrow = d > 0 ? '<span class="arrow-up">↑</span>' : '<span class="arrow-down">↓</span>';
+        display = `${fmtNum(extra.oldBal)} → ${fmtNum(extra.newBal)} ${arrow} (${d > 0 ? '+' : ''}${fmtNum(d)})`;
+        html += `<td><strong>${display}</strong></td>`;
+      } else if (val === null || val === undefined || val === '') { html += '<td>—</td>'; }
+      else { html += `<td>${display}</td>`; }
+    });
+    html += '</tr>'; rowIdx++; return html;
+  }
+  inserted.forEach(row => tbody += renderRow(row, 'inserted'));
+  removed.forEach(row => tbody += renderRow(row, 'removed'));
+  changed.forEach(c => tbody += renderRow(c.newRow, 'changed', c));
+  unchanged.forEach(row => tbody += renderRow(row, 'unchanged'));
+  const headerCells = '<th>Status</th>' + columns.map(c => `<th>${c}</th>`).join('');
+  document.getElementById('tableBody').innerHTML = `<table><thead><tr>${headerCells}</tr></thead><tbody>${tbody}</tbody></table>`;
+  applyFilters();
+}
+
+function applyFilters() {
+  const si = document.querySelector('.filter-check[data-type="inserted"]').checked;
+  const sr = document.querySelector('.filter-check[data-type="removed"]').checked;
+  const sc = document.querySelector('.filter-check[data-type="changed"]').checked;
+  const su = document.querySelector('.filter-check[data-type="unchanged"]').checked;
+  document.querySelectorAll('#tableBody tbody tr').forEach(tr => {
+    const t = tr.dataset.type;
+    if (t === 'inserted') tr.style.display = si ? '' : 'none';
+    else if (t === 'removed') tr.style.display = sr ? '' : 'none';
+    else if (t === 'changed') tr.style.display = sc ? '' : 'none';
+    else tr.style.display = su ? '' : 'none';
+  });
+}
+
+function toggleAllChecks() {
+  const c = document.getElementById('filterAll').checked;
+  document.querySelectorAll('.filter-check').forEach(cb => cb.checked = c);
+  applyFilters();
+}
+
+function viewFile(type) {
+  const wb = type === 'old' ? oldWorkbook : newWorkbook;
+  const fn = type === 'old' ? oldFileName : newFileName;
+  if (!wb) return;
+  document.getElementById('modalTitle').textContent = `📄 ${fn}`;
+  let html = '';
+  wb.SheetNames.forEach((sn, idx) => {
+    const rows = sheetToRows(wb, sn);
+    if (rows.length === 0) return;
+    const cols = Object.keys(rows[0]);
+    html += `<h3 style="margin:${idx > 0 ? '20px' : '0'} 0 8px 0;font-size:15px;color:#333">📊 ${sn} (${rows.length} rows)</h3>`;
+    html += `<div class="table-wrap" style="margin-bottom:8px"><table><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+    rows.forEach(row => {
+      html += `<tr>${cols.map(col => { let v = row[col]; return `<td>${typeof v === 'number' ? fmtNum(v) : (v || '—')}</td>`; }).join('')}</tr>`;
+    });
+    html += '</tbody></table></div>';
+  });
+  if (!html) html = '<p style="color:#999">No data found.</p>';
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('fileModal').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('fileModal').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function resetCompare() {
+  oldWorkbook = null; newWorkbook = null; oldFileName = ''; newFileName = '';
+  allResults = {}; sheetOrder = []; currentSheet = null;
+  document.getElementById('oldBox').classList.remove('has-file');
+  document.getElementById('newBox').classList.remove('has-file');
+  document.getElementById('oldInfo').textContent = 'Click to upload .xlsx';
+  document.getElementById('newInfo').textContent = 'Click to upload .xlsx';
+  document.getElementById('oldInput').value = ''; document.getElementById('newInput').value = '';
+  document.getElementById('btnCompare').disabled = true;
+  document.getElementById('oldViewBtn').disabled = true; document.getElementById('newViewBtn').disabled = true;
+  document.getElementById('summaryArea').style.display = 'none';
+  document.getElementById('tabsArea').style.display = 'none'; document.getElementById('tableArea').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'block'; document.getElementById('status').textContent = '';
+  closeModal();
+}
+
+// ====== TAB 2: Generate ======
+async function generateExcel() {
+  const status = document.getElementById('genStatus');
+  let data;
+  try {
+    data = JSON.parse(document.getElementById('jsonInput').value);
+  } catch(e) {
+    status.textContent = '❌ Invalid JSON: ' + e.message; return;
+  }
+  if (typeof data !== 'object' || Array.isArray(data)) {
+    status.textContent = '❌ JSON must be an object with sheet names as keys'; return;
+  }
+  const minUsd = parseFloat(document.getElementById('minUsd').value) || 0;
+  const doRename = document.getElementById('colRename').checked;
+  const doFreeze = document.getElementById('freezeHeader').checked;
+  const doRed = document.getElementById('redHeader').checked;
+  const doMillions = document.getElementById('millionsFormat').checked;
+
+  status.textContent = '⏳ Generating...';
+
+  try {
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Excel Tool Suite';
+    wb.created = new Date();
+
+    for (const [sheetName, rows] of Object.entries(data)) {
+      if (!Array.isArray(rows) || rows.length === 0) continue;
+      // Filter
+      let filtered = rows.filter(r => (r.usd || 0) > minUsd);
+      if (filtered.length === 0) continue;
+
+      const ws = wb.addWorksheet(sheetName.substring(0, 31));
+      const renameMap = doRename ? COLUMN_RENAME : {};
+
+      // Get columns
+      const cols = Object.keys(filtered[0]);
+      const headers = cols.map(c => renameMap[c] || c);
+
+      // Find USD and Price column indices
+      let usdIdx = -1, priceIdx = -1;
+      headers.forEach((h, i) => { if (h === 'USD Value' || h === 'usd') usdIdx = i; if (h === 'Price (USD)' || h === 'price') priceIdx = i; });
+
+      // Header row
+      const headerRow = ws.addRow(headers);
+      if (doRed) {
+        headerRow.eachCell(cell => {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCC0000' } };
+          cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 14 };
+        });
+      } else {
+        headerRow.eachCell(cell => {
+          cell.font = { bold: true, size: 11 };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+          cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 12 };
+        });
+      }
+
+      // Data rows
+      filtered.forEach(row => {
+        const values = cols.map(col => row[col] ?? '');
+        const excelRow = ws.addRow(values);
+
+        // Format millions
+        if (doMillions) {
+          values.forEach((val, idx) => {
+            if (typeof val === 'number' && (idx === usdIdx || idx === priceIdx)) {
+              const cell = excelRow.getCell(idx + 1);
+              cell.numFmt = '#,##0.00"M"';
+            }
+          });
+        }
+
+        // Alternate row style
+        const rowNum = ws.rowCount;
+        if (rowNum % 2 === 0) {
+          excelRow.eachCell(cell => { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8F9FF' } }; });
+        }
+      });
+
+      // Freeze header
+      if (doFreeze) {
+        ws.views = [{ state: 'frozen', xSplit: 0, ySplit: 1 }];
+      }
+
+      // Auto-width
+      ws.columns.forEach((col, idx) => {
+        let maxLen = headers[idx] ? headers[idx].length : 10;
+        filtered.forEach(row => {
+          const v = String(row[cols[idx]] || '');
+          if (v.length > maxLen) maxLen = v.length;
+        });
+        col.width = Math.min(Math.max(maxLen + 2, 10), 40);
+      });
+    }
+
+    if (wb.worksheets.length === 0) {
+      status.textContent = '❌ No data to write (all rows filtered out or empty)'; return;
+    }
+
+    // Generate buffer and download
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+const d = new Date();
+    const date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    a.download = `output_${date}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    const totalRows = Object.values(data).flat().length;
+    const filteredRows = Object.values(data).flat().filter(r => (r.usd || 0) > minUsd).length;
+    status.textContent = `✅ Downloaded! ${filteredRows}/${totalRows} rows (filtered > \$${minUsd.toLocaleString()} USD)`;
+  } catch(e) {
+    status.textContent = '❌ Error: ' + e.message;
+    console.error(e);
+  }
+}
+
+function previewJson() {
+  const status = document.getElementById('genStatus');
+  let data;
+  try {
+    data = JSON.parse(document.getElementById('jsonInput').value);
+  } catch(e) {
+    status.textContent = '❌ Invalid JSON: ' + e.message; return;
+  }
+  if (typeof data !== 'object' || Array.isArray(data)) {
+    status.textContent = '❌ Must be an object with sheet name keys'; return;
+  }
+  const minUsd = parseFloat(document.getElementById('minUsd').value) || 0;
+  const card = document.getElementById('previewCard');
+  const body = document.getElementById('previewBody');
+  const info = document.getElementById('previewInfo');
+
+  let total = 0, kept = 0;
+  let html = '';
+  for (const [sn, rows] of Object.entries(data)) {
+    if (!Array.isArray(rows)) continue;
+    total += rows.length;
+    const filtered = rows.filter(r => (r.usd || 0) > minUsd);
+    kept += filtered.length;
+    if (filtered.length === 0) continue;
+    const cols = Object.keys(filtered[0]);
+    html += `<h3 style="margin:12px 0 6px;font-size:14px">📊 ${sn} (${filtered.length}/${rows.length} rows)</h3>`;
+    html += `<table style="font-size:12px"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+    filtered.slice(0, 10).forEach(row => {
+      html += `<tr>${cols.map(c => `<td>${typeof row[c] === 'number' ? fmtNum(row[c]) : (row[c] || '—')}</td>`).join('')}</tr>`;
+    });
+    if (filtered.length > 10) html += `<tr><td colspan="${cols.length}" style="color:#999;text-align:center">... and ${filtered.length - 10} more rows</td></tr>`;
+    html += '</tbody></table>';
+  }
+  info.textContent = `(${kept}/${total} rows after > \$${minUsd.toLocaleString()} filter)`;
+  body.innerHTML = html || '<p style="color:#999">No data matches the filter.</p>';
+  card.style.display = 'block';
+  status.textContent = '✅ Preview ready';
+}
+
+function loadSampleData() {
+  document.getElementById('jsonInput').value = JSON.stringify({
+    arbitrum_one: [
+      { name: 'Ethereum', symbol: 'ETH', balance: 1274.01, usd: 2427562.62, price: 1905.45, priceChange24hPercent: 2.01 },
+      { name: 'USDC', symbol: 'USDC', balance: 6179466.60, usd: 6179466.60, price: 1, priceChange24hPercent: 0 },
+      { name: 'GMX', symbol: 'GMX', balance: 70199.30, usd: 486481.12, price: 6.93, priceChange24hPercent: 3.12 },
+      { name: 'LayerZero', symbol: 'ZRO', balance: 371982.30, usd: 314886.73, price: 0.84651, priceChange24hPercent: -0.59 },
+    ],
+    base: [
+      { name: 'USDC', symbol: 'USDC', balance: 9179446.89, usd: 9179446.89, price: 1, priceChange24hPercent: 0 },
+      { name: 'Ethereum', symbol: 'ETH', balance: 2544.17, usd: 4847782.45, price: 1905.45, priceChange24hPercent: 2.01 },
+      { name: 'Aerodrome Finance', symbol: 'AERO', balance: 4789269.22, usd: 1986493.09, price: 0.41478, priceChange24hPercent: 0.06 },
+      { name: 'Brett', symbol: 'BRETT', balance: 225991177.52, usd: 1053195.72, price: 0.00466, priceChange24hPercent: 3.94 },
+    ],
+    bitcoin: [
+      { name: 'Bitcoin', symbol: 'BTC', balance: 35057.00, usd: 2268363278.53, price: 64705, priceChange24hPercent: 0.84 },
+    ],
+  }, null, 2);
+  document.getElementById('genStatus').textContent = '✅ Sample data loaded';
+  previewJson();
+}
+
+function loadJsonFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    document.getElementById('jsonInput').value = e.target.result;
+    document.getElementById('genStatus').textContent = '✅ Loaded ' + file.name;
+  };
+  reader.readAsText(file);
+}
+
+// ====== Arkham Fetch ======
+async function fetchArkhamBalances() {
+  const entity = document.getElementById('entityInput').value.trim();
+  const status = document.getElementById('fetchStatus');
+  const btn = document.getElementById('btnFetchArkham');
+  if (!entity) { status.textContent = '❌ Please enter an entity name'; return; }
+
+  btn.disabled = true;
+  status.textContent = '⏳ Fetching...';
+
+  try {
+    // Try the Netlify function first, fallback to local server
+    let url;
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      url = `/api/balances/${encodeURIComponent(entity)}`;
+    } else {
+      // Netlify: function is at /.netlify/functions/balances?entity=...
+      url = `/.netlify/functions/balances?entity=${encodeURIComponent(entity)}`;
+    }
+
+    const resp = await fetch(url);
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ error: resp.statusText }));
+      throw new Error(err.error || `HTTP ${resp.status}`);
+    }
+    const data = await resp.json();
+
+    // data is already just the balances object from the server
+    let jsonStr;
+    if (Array.isArray(data)) {
+      jsonStr = JSON.stringify({ balances: data }, null, 2);
+    } else {
+      jsonStr = JSON.stringify(data, null, 2);
+    }
+
+    document.getElementById('jsonInput').value = jsonStr;
+    status.textContent = `✅ Fetched ${formatBytes(jsonStr.length)} from Arkham`;
+  } catch (e) {
+    status.textContent = '❌ ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(1) + ' MB';
+}
+
+// ====== Init ======
+resetCompare();
+</script>
+</body>
+</html>
+
